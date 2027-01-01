@@ -115,4 +115,27 @@ describe('chat-sdk bridge forwarded-gateway approval parse', () => {
 
     expect(actions).toEqual([{ questionId: APPROVAL_ID, selectedOption: expected, userId: 'U1' }]);
   });
+  it.each([
+    ['0', 'approve'],
+    ['1', 'reject'],
+  ])('still resolves a legacy custom_id without the newline suffix (index %s to %s)', async (idx, expected) => {
+    const { hostConfig, actions } = makeHostConfig();
+    await handleForwardedEvent(interactionBody(`ncq:${APPROVAL_ID}:${idx}`), makeGatewayAdapter(), hostConfig);
+    expect(actions).toEqual([{ questionId: APPROVAL_ID, selectedOption: expected, userId: 'U1' }]);
+  });
+  it.each([
+    ['ncq:%ID%:9\n9', 'out-of-range index'],
+    ['ncq:%ID%:abc\nabc', 'non-numeric index'],
+    ['ncq:%ID%:-1\n-1', 'negative index'],
+    ['ncq:%ID%:0x0\n0x0', 'non-decimal index'],
+  ])('does not resolve %j (%s) to approve', async (template, _label) => {
+    const { hostConfig, actions } = makeHostConfig();
+    await handleForwardedEvent(
+      interactionBody(template.replace('%ID%', APPROVAL_ID)),
+      makeGatewayAdapter(),
+      hostConfig,
+    );
+    expect(actions).toHaveLength(1);
+    expect(actions[0].selectedOption).not.toBe('approve');
+  });
 });
